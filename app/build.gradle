@@ -4,21 +4,33 @@ plugins {
 }
 
 android {
+    // Signing (Arcaea mod): never commit keystores or passwords. Values are read, in order, from
+    // local.properties (git-ignored), Gradle -P properties, or environment variables:
+    //   keyStoreFile / PINNING_KEYSTORE_FILE, keyStorePassword / PINNING_KEYSTORE_PASSWORD,
+    //   keyAlias / PINNING_KEY_ALIAS, keyAliasPassword / PINNING_KEY_PASSWORD
+    // Without them, release builds fall back to the debug key (fine for local testing only).
     Properties properties = new Properties()
-    InputStream inputStream = project.rootProject.file('local.properties').newDataInputStream()
-    properties.load(inputStream)
-
-    def keyKeyStoreFile = file(properties.getProperty('keyStoreFile'))
-    def keyKeyStorePassword = properties.getProperty('keyStorePassword')
-    def keyKeyAlias = properties.getProperty('keyAlias')
-    def keyKeyAliasPassword = properties.getProperty('keyAliasPassword')
+    def localProps = project.rootProject.file('local.properties')
+    if (localProps.exists()) {
+        localProps.withInputStream { properties.load(it) }
+    }
+    def signProp = { String name, String env ->
+        def v = properties.getProperty(name)
+        if (v == null && project.hasProperty(name)) v = project.property(name)
+        if (v == null) v = System.getenv(env)
+        return v
+    }
+    def keyKeyStoreFile = signProp('keyStoreFile', 'PINNING_KEYSTORE_FILE')
+    def hasReleaseKey = keyKeyStoreFile != null && file(keyKeyStoreFile).exists()
 
     signingConfigs {
         release {
-            storeFile keyKeyStoreFile
-            storePassword keyKeyStorePassword
-            keyAlias keyKeyAlias
-            keyPassword keyKeyAliasPassword
+            if (hasReleaseKey) {
+                storeFile file(keyKeyStoreFile)
+                storePassword signProp('keyStorePassword', 'PINNING_KEYSTORE_PASSWORD')
+                keyAlias signProp('keyAlias', 'PINNING_KEY_ALIAS')
+                keyPassword signProp('keyAliasPassword', 'PINNING_KEY_PASSWORD')
+            }
         }
     }
 
@@ -30,15 +42,15 @@ android {
         minSdk 30
         targetSdk 34
         //noinspection HighAppVersionCode
-        versionCode 2024013100
-        versionName "1.0"
+        versionCode 2024013101
+        versionName "1.0-arcaea.1"
 
         ndk {
             // noinspection ChromeOsAbiSupport
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        signingConfig signingConfigs.release
+        signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
     }
 
     packagingOptions {
@@ -60,7 +72,7 @@ android {
     buildTypes {
         release {
             minifyEnabled true
-            signingConfig signingConfigs.release
+            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
@@ -69,8 +81,12 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_20
-        targetCompatibility JavaVersion.VERSION_20
+        // Arcaea mod: upstream used Java 20; 17 is the LTS that AGP 8.2 officially supports.
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
     }
 
     buildFeatures {

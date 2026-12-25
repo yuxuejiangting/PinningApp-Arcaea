@@ -21,8 +21,10 @@ package com.hchen.pinningapp;
 import com.hchen.pinningapp.home.LockApp;
 import com.hchen.pinningapp.hook.Hook;
 import com.hchen.pinningapp.securitycenter.ScLockApp;
+import com.hchen.pinningapp.system.AutoPin;
 import com.hchen.pinningapp.system.CmdHelp;
 import com.hchen.pinningapp.system.SyLockApp;
+import com.hchen.pinningapp.systemui.CompatHint;
 import com.hchen.pinningapp.systemui.UiLockApp;
 
 import de.robv.android.xposed.IXposedHookLoadPackage;
@@ -38,12 +40,16 @@ public class HookMain implements IXposedHookLoadPackage, IXposedHookZygoteInit {
             case "android" -> {
                 initHook(new SyLockApp(), lpparam);
                 initHook(new CmdHelp(), lpparam);
+                // Arcaea mod: auto pin target apps + long press VOLUME_DOWN (2s) to unpin
+                AutoPin.init(lpparam.classLoader);
             }
             case "com.miui.home" -> {
                 initHook(new LockApp(), lpparam);
             }
             case "com.android.systemui" -> {
                 initHook(new UiLockApp(), lpparam);
+                // Arcaea mod: hide the size-compat "restart" hint without stealing touches
+                CompatHint.init(lpparam.classLoader);
             }
             case "com.miui.securitycenter" -> {
                 initHook(new ScLockApp(), lpparam);

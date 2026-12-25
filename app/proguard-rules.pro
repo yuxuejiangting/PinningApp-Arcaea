@@ -22,3 +22,6 @@
 
 -keep class com.hchen.pinningapp.HookMain
 -keep class * extends com.hchen.pinningapp.hook.Hook
+# Arcaea mod: keep the new hook entry classes readable in logs / stack traces
+-keep class com.hchen.pinningapp.system.AutoPin { *; }
+-keep class com.hchen.pinningapp.systemui.CompatHint { *; }

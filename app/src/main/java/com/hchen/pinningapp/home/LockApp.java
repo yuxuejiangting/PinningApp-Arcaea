@@ -53,11 +53,13 @@ public class LockApp extends Hook {
                                     @Override
                                     public void onChange(boolean selfChange) {
                                         isLock = getLockApp(context) != -1;
-                                        if (isLock) {
-                                            setGestureLine(context, 1);
-                                        } else {
-                                            setGestureLine(context, 0);
-                                        }
+                                        // Arcaea mod: do NOT toggle Settings.Global "hide_gesture_line" here.
+                                        // On HyperOS tablets it destroys SystemUI's NavigationBar while pinned, so
+                                        // nothing clears SYSUI_STATE_SCREEN_PINNING when the pin ends: the launcher
+                                        // stays in GestureModeScreenPinning and the swipe-up home gesture stops
+                                        // working on the desktop. (Observed on a Xiaomi Pad 6 / HyperOS: it also re-lays out
+                                        // the pinned app and pushes non-resizable apps into size compat.) Gestures stay
+                                        // blocked while pinned via LockTask itself and the GestureInputHelper hook below.
                                     }
                                 };
                                 context.getContentResolver().registerContentObserver(
@@ -89,19 +91,24 @@ public class LockApp extends Hook {
                                 ContentObserver contentObserver = new ContentObserver(new Handler(context.getMainLooper())) {
                                     @Override
                                     public void onChange(boolean selfChange) {
-                                        Object getMDockStateMachine = callMethod(param.thisObject, "getMDockStateMachine");
-                                        Object getMDockWindowManager = callMethod(param.thisObject, "getMDockWindowManager");
-                                        View mDockRootView = (View) getObjectField(getMDockWindowManager, "mDockRootView");
-                                        if (context == null) {
-                                            logE(tag, "DockControllerImpl context must not null");
-                                            return;
-                                        }
-                                        if (getLockApp(context) != -1) {
-                                            callMethod(getMDockStateMachine, "notifyPinnedStateChanged", false);
-                                            mDockRootView.setVisibility(View.GONE);
-                                        } else {
-                                            callMethod(getMDockStateMachine, "notifyPinnedStateChanged", true);
-                                            mDockRootView.setVisibility(View.VISIBLE);
+                                        // Arcaea mod: a missing dock view/method must not crash com.miui.home
+                                        try {
+                                            Object getMDockStateMachine = callMethod(param.thisObject, "getMDockStateMachine");
+                                            Object getMDockWindowManager = callMethod(param.thisObject, "getMDockWindowManager");
+                                            View mDockRootView = (View) getObjectField(getMDockWindowManager, "mDockRootView");
+                                            if (context == null) {
+                                                logE(tag, "DockControllerImpl context must not null");
+                                                return;
+                                            }
+                                            if (getLockApp(context) != -1) {
+                                                callMethod(getMDockStateMachine, "notifyPinnedStateChanged", false);
+                                                mDockRootView.setVisibility(View.GONE);
+                                            } else {
+                                                callMethod(getMDockStateMachine, "notifyPinnedStateChanged", true);
+                                                mDockRootView.setVisibility(View.VISIBLE);
+                                            }
+                                        } catch (Throwable t) {
+                                            logE(tag, "DockControllerImpl observer E: " + t);
                                         }
                                     }
                                 };

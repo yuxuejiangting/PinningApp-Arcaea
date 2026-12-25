@@ -73,7 +73,13 @@ public class UiLockApp extends Hook {
                                 public void onChange(boolean selfChange) {
                                     isLock = getLockApp(context) != -1;
                                     if (getLockApp(context) != -1) {
-                                        XposedHelpers.callMethod(param.thisObject, "scheduleAutoHide");
+                                        // Arcaea mod: HyperOS AutoHideController has no scheduleAutoHide();
+                                        // the NoSuchMethodError used to crash SystemUI on every pin.
+                                        try {
+                                            XposedHelpers.callMethod(param.thisObject, "scheduleAutoHide");
+                                        } catch (Throwable t) {
+                                            logE(tag, "scheduleAutoHide unavailable: " + t);
+                                        }
                                     }
                                 }
                             };
@@ -145,9 +151,9 @@ public class UiLockApp extends Hook {
                             // logE(tag, "task id: " + taskId + " a: " + pkg);
                             remoAllMes();
                             if (lockId == -1) {
-                                mHandler.sendMessageDelayed(mHandler.obtainMessage(WILL_LOCK_APP), 1000);
-                                mHandler.sendMessageDelayed(mHandler.obtainMessage(LOCK_APP, taskId), 1500);
-                                // XposedHelpers.callMethod(param.thisObject, "updateLayoutForCutout");
+                                // Arcaea mod: long press on the status bar no longer starts pinning
+                                // (pinning is automatic, see system/AutoPin); the unlock branch below
+                                // is kept as an emergency exit.
                             } else {
                                 if (lockId == taskId) {
                                     mHandler.sendMessageDelayed(mHandler.obtainMessage(WILL_UNLOCK_APP), 1000);

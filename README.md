@@ -1,101 +1,96 @@
 <div align="center">
-<h1>固定应用(Pinning App)</h1>
-
-![stars](https://img.shields.io/github/stars/HChenX/PinningApp?style=flat)
-![downloads](https://img.shields.io/github/downloads/HChenX/PinningApp/total)
-![Github repo size](https://img.shields.io/github/repo-size/HChenX/PinningApp)
-[![GitHub release (latest by date)](https://img.shields.io/github/v/release/HChenX/PinningApp)](https://github.com/HChenX/PinningApp/releases)
-[![GitHub Release Date](https://img.shields.io/github/release-date/HChenX/PinningApp)](https://github.com/HChenX/PinningApp/releases)
-![last commit](https://img.shields.io/github/last-commit/HChenX/PinningApp?style=flat)
-![language](https://img.shields.io/badge/language-java-purple)
-
-<p><b><a href="README-en.md">English</a> | <a href="README.md">简体中文</a></b></p>
+<h1>固定应用 · Arcaea 改版（PinningApp-Arcaea）</h1>
+<p>基于 <a href="https://github.com/HChenX/PinningApp">HChenX/PinningApp</a>（作者 <b>焕晨HChen</b>）的 LSPosed 插件改版</p>
+<p><b><a href="README-upstream.md">原版说明（简体中文）</a> | <a href="README-en.md">Upstream README (English)</a></b></p>
 </div>
 
-### 模块介绍:
+> **原作者与许可**：本项目是 [HChenX/PinningApp](https://github.com/HChenX/PinningApp) 的分支（fork），原作者 **焕晨HChen（HChenX）**。代码取自上游 `master` 提交 `eb3dca7`，在其之上追加 Arcaea 改版提交；原版 README 见 [README-upstream.md](README-upstream.md)。
+> 原项目与本改版均以 **GNU GPL-3.0** 发布（见 [`LICENSE`](LICENSE)）。按原项目要求：使用本模块须注明原作者与 GitHub 地址 `https://github.com/HChenX/PinningApp`。
+> 本改版的修改同样以 GPL-3.0 开源，改动处在源码中以 `Arcaea mod` 注释标出。
 
-- 模块通过调用安卓自有的固定应用功能实现对应用的固定。
-- 上层建筑比如：
-- 触发固定方式、忽略退出手势、拒绝弹出侧边栏、退出固定息屏、
-- Pad： 拒绝呼出Dock栏，拒绝响应小窗手势，隐藏小白条。
-- 等上述功能均为模块自身实现，不依赖原生安卓的固定应用功能。
-- ~~本模块功能类似于IOS的引导式访问~~
+## 这是什么
 
-### 模块效果：
+原版 PinningApp 用安卓自带的「固定应用（LockTask / 屏幕固定）」把当前应用锁在前台，并在系统界面、桌面、安全中心里补上一些拦截（屏蔽返回/上滑手势、Dock、侧边栏等）。
 
-- 当进入固定模式时，手机将被固定显示一个App，系统返回等手势将失效。
-- 如下是GIF动图展示：
+本改版是为 **在小米平板上玩 Arcaea（音游）** 做的：打开游戏就自动固定，防止打歌时误触手势退出；需要退出时长按音量下 2 秒解除。
 
-![GIF](https://github.com/HChenX/PinningApp/blob/master/pinning_app_gif.gif)
+## 相对原版的改动
 
-- 无法查看点击[此处](https://github.com/HChenX/PinningApp/blob/master/pinning_app_gif.gif)
+| 功能 | 说明 | 所在源码 |
+|---|---|---|
+| **自动固定** | `moe.low.arc`、`moe.low.arc.offline` 进入前台（全屏窗口）时自动固定，不弹确认框。复用原版 `Settings.Global key_lock_app` → `SyLockApp` → `startSystemLockTaskMode` 链路 | `system/AutoPin.java` |
+| **长按音量下 2 秒解除** | 固定期间接管音量下：按住 2 秒解除固定（震动 + 「已解除固定」提示）；短按在**松开时**降一格音量。解除后只要游戏还在前台就不会重新固定；切到别的应用/桌面或熄屏后再回来会重新固定 | `system/AutoPin.java` |
+| **停用状态栏长按「锁定」** | 原版「长按状态栏窄条 1.5 秒进入固定」的锁定分支已停用（改为自动固定）；**解锁分支保留**作应急出口 | `systemui/UiLockApp.java` |
+| **修复 SystemUI 崩溃** | HyperOS 的 `AutoHideController` 没有 `scheduleAutoHide()`，原版每次固定都会 `NoSuchMethodError` 让 SystemUI 崩溃（连续崩溃会触发 LSPosed 安全模式）。现已 try/catch | `systemui/UiLockApp.java` |
+| **桌面 Dock 观察者防崩** | Dock 相关视图/方法缺失时不再让桌面崩溃 | `home/LockApp.java` |
+| **隐藏「重启获得最佳显示」气泡** | 隐藏 size-compat 提示气泡与重启按钮（`CompatUILayout.setViewVisibility` + `updateVisibilityOfViews`）；仅 size compat、无相机控件时 `eligibleToShowLayout()` 直接返回 false（不建窗口）；兜底：0 尺寸的兼容窗口加 `FLAG_NOT_TOUCHABLE`，避免看不见的窗口吞掉全屏触摸。相机兼容控件不受影响 | `systemui/CompatHint.java` |
+| **修复「解除固定后桌面上滑手势失效」** | 原版固定时会写 `Settings.Global hide_gesture_line=1` 隐藏小白条；在 HyperOS 平板上这会销毁 SystemUI 的 NavigationBar，解除固定时没人清除 `SYSUI_STATE_SCREEN_PINNING`，桌面一直停在 `GestureModeScreenPinning`，上滑回桌面/多任务全部失效。现已不再切换该设置（固定期间手势仍被 LockTask 本身与 `GestureInputHelper` hook 拦截） | `home/LockApp.java` |
 
-### 使用方法：
+构建层面：去掉了「必须存在 `local.properties`」的硬依赖、签名改为从 `local.properties` / `-P` 参数 / 环境变量读取；Java 目标版本由 20 改为 17（AGP 8.2 官方支持的 LTS）。
 
-- 首先确定你是小米手机，模块只支持小米手机！当然如果你有办法可以为本项目PR，来获得更广泛的支持！
-- 其次下载本模块并勾选推荐的作用域，然后重启手机！
-- 重启完成模块即正在运行。
+## 适用范围与 LSPosed 作用域
 
-##### 开关固定模式：
+- 设备：**仅小米（MIUI / HyperOS）**。本改版只在 **小米平板 6（HyperOS，Android 14）** 上实测；手机分支沿用原版逻辑但未测试。
+- 作用域（与原版相同，安装后在 LSPosed 管理器勾选并**重启**）：
+  - `android`（系统框架）
+  - `com.android.systemui`（系统界面）
+  - `com.miui.home`（系统桌面）
+  - `com.miui.securitycenter`（手机管家）
+- 需要 Root + LSPosed（Zygisk）。
 
-- 在应用界面长按通知栏1~2秒即可进入，如果失败请确定期间手指没有移动！
-- 进入时会有Toast提示，如果出现提示即成功进入
-- 再次在本应用界面长按通知栏1~2秒即可退出！同样也会有Toast提示！
+## 使用方法
 
-##### 开关`退出固定时锁屏`功能：
+1. 安装 APK，在 LSPosed 中启用模块并勾选上述作用域，重启。
+2. 打开 Arcaea（`moe.low.arc` 或 `moe.low.arc.offline`）→ 自动进入固定（HOME、最近任务、上滑、顶部下拉都无法离开）。
+3. **解除固定**：长按**音量下**约 2 秒，设备震动并提示「已解除固定」。之后可以正常回桌面。
+4. 应急解除：
+   - 在非全屏界面长按状态栏窄条约 1.5 秒（原版解锁分支）；
+   - `adb shell settings put global key_lock_app -1`（或 root shell 执行）；
+   - 重启（开机会自动清除残留的固定状态）。
+5. 支持的包名写在 `system/AutoPin.java` 的 `isTarget()`，需要固定别的应用时改这里重新编译。
+6. 原版的 `pm pinning -l/-s` 命令（退出固定时锁屏、固定时拒绝侧边栏）保留未改。
 
-- 打开MT或其他可以执行Shell命令的软件。
-- 执行`su`回车获取ROOT权限，这是必要的！！
-- 执行`pm pinning -l 0`为关闭本功能；
-- 执行`pm pinning -l 1`为开启本功能。
-- 执行`pm pinning -l -g`可获取本功能状态。
-- 获取详细帮助可执行`pm pinning -h`
+## 已知限制
 
-###### `退出固定时锁屏`功能效果：
+- 类名、方法名绑定当前 HyperOS 的 MiuiSystemUI / MiuiHome / 框架实现。**系统更新后可能失效**：失效的 hook 只会在 LSPosed 日志里打一条 `E:`，不会崩溃，但功能可能缺失。
+- 游戏是沉浸式全屏时状态栏出不来，状态栏长按解锁在游戏内不可用，请用长按音量下。
+- 固定期间音量下被接管：短按在松开时才降一格；按住不会连续降；「电源 + 音量下」截屏组合键失效。音量上不受影响。
+- `CompatHint` 是全局 hook：任何应用进入 size compat 都不再显示「重启获得最佳显示」及其按钮（需要重启应用时请手动结束再打开）。
+- 固定期间桌面小白条不再被隐藏（原版会隐藏）；全屏游戏中本来也看不到小白条。
+- 本插件不读写任何游戏数据、成绩或账号；不包含任何签名密钥。
 
-- 开启后在退出固定模式时将强制跳转到锁屏密码界面。
-- ~~妈妈再也不用担心手机隐私被别人看见啦！~~
+## 回退
 
-##### 开关`固定时拒绝弹出侧边栏`功能：
+- 回到原版：卸载本 APK 后安装原版 [Releases](https://github.com/HChenX/PinningApp/releases)。**注意**：原版在 HyperOS 平板上会因 `scheduleAutoHide` 让 SystemUI 崩溃。
+- 签名不同的 APK 不能覆盖安装，需要先卸载；卸载前可在 LSPosed 中先停用模块，避免作用域丢失。
+- 异常时：`settings put global key_lock_app -1` 立即解除固定；若 SystemUI 连续崩溃导致 LSPosed 进入安全模式，在管理器里停用本模块并重启。
 
-- 打开MT或其他可以执行Shell命令的软件。
-- 执行`su`回车获取ROOT权限，这是必要的！！
-- 执行`pm pinning -s 0`为关闭本功能；
-- 执行`pm pinning -s 1`为开启本功能。
-- 执行`pm pinning -s -g`可获取本功能状态。
-- 获取详细帮助可执行`pm pinning -h`
+## 构建
 
-###### `固定时拒绝弹出侧边栏`功能效果：
+需要 JDK 17、Android SDK（platform 34、build-tools 34）。
 
-- 顾名思义，开启后进入固定模式不能呼出侧边栏。
+```bash
+# 可选：发布签名（不要提交到仓库）。三选一：
+#  1) local.properties（已在 .gitignore）：
+#       keyStoreFile=/path/to/release.jks
+#       keyStorePassword=...
+#       keyAlias=...
+#       keyAliasPassword=...
+#  2) 环境变量：PINNING_KEYSTORE_FILE / PINNING_KEYSTORE_PASSWORD / PINNING_KEY_ALIAS / PINNING_KEY_PASSWORD
+#  3) Gradle 参数：-PkeyStoreFile=... -PkeyStorePassword=... -PkeyAlias=... -PkeyAliasPassword=...
+# 未提供时 release 会用本机 debug key 签名（仅供本地测试）。
 
-##### 使用时常见问题：
+./gradlew assembleRelease
+# 产物：app/build/outputs/apk/release/app-release.apk
+```
 
-- Q：为什么我没有成功进入？ A：可能长按时间偏短或者手指移动，请再试。
-- Q：为什么在桌面时长按无效？ A：模块暂不支持在桌面时进入固定模式。
-- Q：为什么提示“`请在被锁定应用界面解锁”？ A：你通过某种手段切换了界面，需要在进入固定模式的App界面解锁。但无需担心，超过一定次数会自动解除固定模式。
-- Q：为什么模块没有工作？ A：请带上Lsp日志等信息反馈，虽然我修的概率很小。
+更新已安装的版本时必须使用**同一把签名密钥**，否则需要先卸载。
 
-### 项目感谢：
+## 致谢
 
-- 感谢Android官方提供本功能的基本底层支持！
-- 感谢Xposed工具提供强大的Hook支持！
-- 感谢DexKit工具对本模块功能性支持！
-- 感谢[Sevtinge](https://github.com/Sevtinge)对本模块适配Pad做出的贡献！
+- 原项目 [HChenX/PinningApp](https://github.com/HChenX/PinningApp) 及其作者 **焕晨HChen**、Pad 适配贡献者 [Sevtinge](https://github.com/Sevtinge)。
+- Xposed / LSPosed、[DexKit](https://github.com/LuckyPray/DexKit)。
 
-### 项目要求：
+## 许可
 
-- 本项目完全开源！
-- 但是也请遵守GPL3.0的开源协议！
-- 任何使用本模块必须注明作者和GitHub地址！
-- 对本模块有任何要求请不要疯狂Call作者，请自行PR，我没有义务实现你的功能或适配你的手机！
-
-### 交流群：
-
-- QQ：517788148
-- 电报：t.me/HChen_AppRetention
-
-### 赞助我：
-
-- 爱发电：[焕晨HChen](https://afdian.net/a/HChen)
-
+GPL-3.0，见 [`LICENSE`](LICENSE)。本改版不对因使用造成的任何后果负责（见 GPL-3.0 第 15、16 条）。
